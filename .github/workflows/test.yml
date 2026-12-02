@@ -41,15 +41,31 @@ jobs:
       - name: Run tests
         run: node --test test/envcheck.test.js
 
-      - name: CLI smoke test
+      - name: CLI smoke test - infer
         shell: bash
         run: |
-          # 用当前目录，不用 /tmp（Windows runner 没有 /tmp）
           printf 'PORT=8080\nDEBUG=true\nAPI_KEY=abc\n' > smoke.env
-          node bin/envcheck infer smoke.env
-          node bin/envcheck load smoke.env
-          node bin/envcheck --help | head -3
-          rm -f smoke.env
+          node bin/envcheck infer smoke.env > out.json
+          cat out.json
+          node -e "const j=require('./out.json'); if(j.vars.PORT.type!=='number') process.exit(1); console.log('infer OK')"
+
+      - name: CLI smoke test - load
+        shell: bash
+        run: |
+          node bin/envcheck load smoke.env > keys.txt
+          cat keys.txt
+          grep -q PORT keys.txt
+          echo "load OK"
+
+      - name: CLI smoke test - help
+        shell: bash
+        run: |
+          # 不接管道，避免 SIGPIPE
+          node bin/envcheck --help > help.txt
+          head -3 help.txt
+          grep -q "envcheck" help.txt
+          echo "help OK"
+          rm -f smoke.env out.json keys.txt help.txt
 
   lint:
     runs-on: ubuntu-latest
