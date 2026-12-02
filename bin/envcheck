@@ -58,7 +58,9 @@ function readText(file) {
 
 function main() {
   const o = parseArgs(process.argv.slice(2));
-  if (o.help || !o.cmd) { process.stdout.write(USAGE); return o.cmd ? 0 : 2; }
+  // --help 是正常请求，退出码 0；没有命令才是用法错误（2）
+  if (o.help) { process.stdout.write(USAGE); return 0; }
+  if (!o.cmd) { process.stdout.write(USAGE); return 2; }
 
   if (o.cmd === 'infer') {
     if (!o.files[0]) { process.stderr.write('envcheck infer: missing env file\n'); return 2; }
