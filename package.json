@@ -1,0 +1,22 @@
+{
+  "name": "envcheck",
+  "version": "1.0.0",
+  "description": "零依赖 .env 校验器 — 从现有配置推断 schema，CI 里一条命令查漏补缺",
+  "main": "src/envcheck.js",
+  "bin": {
+    "envcheck": "bin/envcheck"
+  },
+  "files": [
+    "bin/envcheck",
+    "src/envcheck.js"
+  ],
+  "scripts": {
+    "test": "node --test test/envcheck.test.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "keywords": ["env", "dotenv", "validate", "config", "cli", "zero-dependency"],
+  "license": "MIT",
+  "private": true
+}

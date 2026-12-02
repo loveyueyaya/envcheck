@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * envcheck CLI — 零依赖 .env 校验器
+ *
+ * 用法：
+ *   envcheck validate .env .env.schema.json
+ *   envcheck infer .env > .env.schema.json
+ *   envcheck load .env              (只解析，打印 key 列表)
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { parseEnv, inferSchema, loadSchema, validate, mask } = require('../src/envcheck.js');
+
+const USAGE = `envcheck — 零依赖 .env 校验器
+
+用法:
+  envcheck validate <env-file> <schema-file> [--strict] [--json]
+  envcheck infer <env-file> [--out schema.json]
+  envcheck load <env-file> [--json]
+
+选项:
+  --strict     多余变量也算错误
+  --json       机器可读输出
+  --quiet      只输出结果（不打印统计）
+  -h, --help   显示帮助
+
+退出码: 0 = 通过, 1 = 校验失败, 2 = 用法错误
+
+示例:
+  envcheck infer .env > .env.schema.json
+  envcheck validate .env .env.schema.json
+  envcheck validate .env .env.schema.json --json | jq '.errors'
+`;
+
+function parseArgs(argv) {
+  const o = { cmd: null, files: [], strict: false, json: false, quiet: false, out: null, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '-h' || a === '--help') { o.help = true; continue; }
+    if (a === '--strict') { o.strict = true; continue; }
+    if (a === '--json') { o.json = true; continue; }
+    if (a === '--quiet') { o.quiet = true; continue; }
+    if (a === '--out') { o.out = argv[++i]; continue; }
+    if (!o.cmd) { o.cmd = a; continue; }
+    o.files.push(a);
+  }
+  return o;
+}
+
+function readText(file) {
+  try { return fs.readFileSync(path.resolve(file), 'utf8'); }
+  catch (e) {
+    process.stderr.write(`envcheck: cannot read ${file}: ${e.message}\n`);
+    process.exit(2);
+  }
+}
+
+function main() {
+  const o = parseArgs(process.argv.slice(2));
+  if (o.help || !o.cmd) { process.stdout.write(USAGE); return o.cmd ? 0 : 2; }
+
+  if (o.cmd === 'infer') {
+    if (!o.files[0]) { process.stderr.write('envcheck infer: missing env file\n'); return 2; }
+    const env = parseEnv(readText(o.files[0]));
+    const schema = inferSchema(env, path.basename(o.files[0]));
+    const out = JSON.stringify(schema, null, 2);
+    if (o.out) {
+      fs.writeFileSync(path.resolve(o.out), out, 'utf8');
+      if (!o.quiet) process.stderr.write(`envcheck: wrote ${o.out} (${Object.keys(schema.vars).length} vars)\n`);
+    } else {
+      process.stdout.write(out + '\n');
+    }
+    return 0;
+  }
+
+  if (o.cmd === 'load') {
+    if (!o.files[0]) { process.stderr.write('envcheck load: missing env file\n'); return 2; }
+    const env = parseEnv(readText(o.files[0]));
+    if (o.json) { process.stdout.write(JSON.stringify(env, null, 2) + '\n'); return 0; }
+    for (const k of Object.keys(env)) process.stdout.write(k + '\n');
+    if (!o.quiet) process.stderr.write(`\n${Object.keys(env).length} vars\n`);
+    return 0;
+  }
+
+  if (o.cmd === 'validate') {
+    const [envFile, schemaFile] = o.files;
+    if (!envFile || !schemaFile) {
+      process.stderr.write('envcheck validate: need <env-file> <schema-file>\n');
+      return 2;
+    }
+    const env = parseEnv(readText(envFile));
+
+    let schema;
+    try { schema = loadSchema(path.resolve(schemaFile)); }
+    catch (e) { process.stderr.write(`envcheck: bad schema: ${e.message}\n`); return 2; }
+
+    const result = validate(env, schema, { allowExtra: !o.strict });
+
+    if (o.json) {
+      process.stdout.write(JSON.stringify({ ...result, varCount: Object.keys(env).length, schemaVars: Object.keys(schema.vars || {}).length }, null, 2) + '\n');
+    } else {
+      if (result.errors.length) {
+        process.stdout.write(`\n✗ ${result.errors.length} error(s):\n`);
+        for (const e of result.errors) process.stdout.write(`  ${e.key}: ${e.message}\n`);
+      }
+      if (result.warnings.length) {
+        process.stdout.write(`\n⚠ ${result.warnings.length} warning(s):\n`);
+        for (const w of result.warnings) process.stdout.write(`  ${w.key}: ${w.message}\n`);
+      }
+      if (result.ok) {
+        process.stdout.write(`\n✓ ${Object.keys(env).length} vars OK (${Object.keys(schema.vars || {}).length} checked)\n`);
+      } else {
+        process.stdout.write(`\n✗ FAILED\n`);
+      }
+    }
+    return result.ok ? 0 : 1;
+  }
+
+  process.stderr.write(`envcheck: unknown command "${o.cmd}"\n`);
+  process.stdout.write(USAGE);
+  return 2;
+}
+
+process.exitCode = main();
