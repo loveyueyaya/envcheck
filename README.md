@@ -19,6 +19,33 @@ envcheck validate .env .env.schema.json    # 校验
 
 **核心差异：`infer` 命令。** 你不需要手写 schema——用你已经在跑的 `.env` 生成一份，以后改坏了就知道。
 
+
+## 零安装使用（CDN）
+
+不需要 npm，不需要 clone。任何有 Node 的地方都能跑：
+
+```bash
+# 直接跑（推荐）
+npx --yes https://cdn.jsdelivr.net/gh/loveyueyaya/envcheck@v1.0.0/bin/envcheck infer .env
+
+# 或者下载后本地运行
+curl -o envcheck.js https://cdn.jsdelivr.net/gh/loveyueyaya/envcheck@v1.0.0/src/envcheck.js
+node -e "const {parseEnv,validate}=require('./envcheck.js'); console.log(Object.keys(parseEnv(require('fs').readFileSync('.env','utf8'))))"
+```
+
+**压缩版**（浏览器/边缘环境）：
+```
+https://cdn.jsdelivr.net/gh/loveyueyaya/envcheck@v1.0.0/src/envcheck.min.js
+```
+
+**GitHub Actions 里直接用**：
+```yaml
+- name: Check .env
+  run: |
+    npx --yes https://cdn.jsdelivr.net/gh/loveyueyaya/envcheck@v1.0.0/bin/envcheck \
+      validate .env .env.schema.json
+```
+
 ## 安装
 
 ```bash
